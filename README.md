@@ -1,158 +1,200 @@
-# Limelight Multi-Ball Tracker & Route Planner
+# Limelight Multi-Ball Tracker
 
-A Python-based FTC robotics testing tool that uses a Limelight camera to detect multiple balls, calculate their positions relative to the robot, and generate optimized collection routes based on the robot's intake geometry.
+A Python-based FTC Limelight testing tool that detects multiple balls, estimates their positions relative to the robot, and calculates collection routes using the robot's intake geometry.
 
-The application runs a local web dashboard, allowing real-time visualization, configuration, testing, and data collection without requiring a robot connection.
+The project includes a browser-based dashboard for live camera monitoring, ball tracking, route visualization, and distance accuracy testing. It can also run in Demo Mode without a physical Limelight.
 
 ## Features
 
-### Ball Detection & Tracking
-- Supports Limelight Retro and Neural Detector pipelines.
-- Detects and tracks multiple balls simultaneously.
-- Estimates ball distance and position using camera geometry.
-- Supports custom detector class filtering.
-- Stable ball IDs using angle and area-based matching.
-- Position smoothing and duplicate detection filtering.
-- Live detection polling and frozen detection snapshots.
+### Ball Detection & Distance Estimation
+- Reads detection results directly from the Limelight REST API.
+- Supports both **Retro** and **Detector** target arrays.
+- Calculates ball distance using camera height, ball radius, downward camera tilt, and target angles.
+- Converts camera-relative coordinates into robot-relative forward/right coordinates.
+- Supports camera position offsets and yaw correction.
+- Supports both `tx` / `ty` and `txnc` / `tync` angle measurements.
+- Optional Detector class filtering and pipeline ID verification.
 
-### Distance & Position Calculation
-- Calculates forward and lateral distance from the robot.
-- Accounts for camera mounting height, downward tilt, and ball radius.
-- Supports camera forward/right offsets and yaw rotation.
-- Supports standard (`tx`, `ty`) and optical (`txnc`, `tync`) angles.
-- Converts camera-relative coordinates into robot-relative coordinates.
+### Ball Tracking & Filtering
+- Assigns stable IDs to detected balls across frames.
+- Matches detections using horizontal angle, vertical angle, and target area.
+- Smooths position measurements to reduce jitter.
+- Filters duplicate detections within the same frame.
+- Temporarily preserves IDs when a ball disappears.
+- Allows freezing detections and manually selecting up to four balls.
 
 ### Intake-Aware Route Planning
-- Generates collection routes for up to four selected balls.
-- Takes intake width and front offset into account.
-- Accounts for ball radius, edge clearance, and extra drive-through distance.
-- Supports returning to the starting position.
-- Estimates collection time based on robot speed and pickup delay.
-- Visualizes collection paths, repositioning movements, and intake coverage.
+- Calculates collection routes using the robot's intake width and geometry.
+- Accounts for ball radius, intake front offset, edge clearance, and extra drive-through distance.
+- Groups multiple balls into collection passes when possible.
+- Supports up to four selected balls.
+- Can calculate a return route to the starting position.
+- Includes a route visualization showing intake coverage and robot-centre movement.
+- Provides estimated travel distance and collection time based on measured robot speed.
 
-### Visualization & Dashboard
-- Local browser-based dashboard.
+The route planner uses a bounded candidate search. It finds a short feasible route but does not guarantee a globally optimal solution.
+
+### Browser Dashboard
 - Live Limelight camera preview.
-- Robot-centric top-down ball and route visualization.
-- FTC field visualization using 144 × 144 inch field coordinates.
-- Configurable robot field position and heading.
-- Real-time ball detection table.
-- Demo mode with four simulated balls.
-
-### Data Export
-- Export detection data to CSV.
-- Save ball positions, camera settings, and robot configuration.
-- Export route information and estimated travel time.
-- Compare calculated camera distance against manually measured distances.
+- Top-down ball position visualization.
+- Detection table with ball IDs and coordinates.
+- Adjustable camera and robot geometry.
+- Configurable tracking and duplicate-filtering tolerances.
+- Demo Mode with four simulated balls.
+- CSV export containing detection, route, geometry, and optional accuracy data.
 
 ## Requirements
 
 - Python 3.8 or newer.
-- Limelight camera (tested with Limelight 3A).
-- PC connected to the same network as the Limelight.
-- Modern web browser.
+- A Limelight camera connected to the same network as the computer running the application.
+- A modern web browser.
 
-**No additional Python packages are required.** The application uses Python's standard library.
+**No external Python packages are required.** The application uses Python's standard library.
 
-## Getting Started
+## Installation & Usage
 
-1. Download or clone this repository.
-2. Run the Python script:
+1. Clone or download this repository:
+
+   ```bash
+   git clone https://github.com/BigMathew/Limelight-MultiBall-Tracker.git
+   ```
+
+2. Open the project directory:
+
+   ```bash
+   cd Limelight-MultiBall-Tracker
+   ```
+
+3. Run the Python application:
 
    ```bash
    python limelight_tracker.py
    ```
 
-3. The application automatically opens the dashboard in your default browser.
-4. Connect your PC to the Limelight network.
-5. Enter the camera IP address (default: `172.28.0.1`).
-6. Configure the camera geometry and expected pipeline.
-7. Click **Connect / Apply Setup**.
-8. Start the camera preview and begin tracking balls.
+   Replace `limelight_tracker.py` with the actual Python filename if it is different.
 
-Keep the terminal open while using the application. Press `Ctrl+C` to stop the server.
+4. The application automatically opens the dashboard in your browser.
 
-## Camera Configuration
+5. Keep the terminal open while using the application. Press `Ctrl + C` to stop the server.
 
-The application retrieves detection results from the Limelight REST API:
+## Limelight Configuration
 
-```text
-http://<LIMELIGHT_IP>:5807/results
-```
+The application communicates with the Limelight through its REST API.
 
-The camera preview uses:
+| Service | Port | Purpose |
+|---|---:|---|
+| Results API | 5807 | Detection data |
+| Camera stream | 5800 | Live MJPEG preview |
+| Camera settings | 5801 | Limelight configuration |
 
-```text
-http://<LIMELIGHT_IP>:5800
-```
+The default camera address is `172.28.0.1`.
 
-Camera settings are accessible through:
+Make sure your Limelight is configured with a suitable detection pipeline.
 
-```text
-http://<LIMELIGHT_IP>:5801
-```
+- **Retro pipeline:** Configure colour-based detection to produce separate target contours.
+- **Detector pipeline:** Configure the neural detector and enter the exact ball class name in the dashboard if needed.
 
-The selected pipeline ID must match the expected pipeline configured in the dashboard.
+The application reads existing Limelight detections. It does not run its own object detection model.
 
-For multi-ball tracking, configure the pipeline to output individual targets.
+## Camera Calibration
 
-## Calibration
+Accurate distance estimation requires correct camera measurements.
 
-Accurate distance measurements depend on correct camera geometry.
-
-The following parameters can be configured:
+The dashboard provides the following parameters:
 
 | Parameter | Description |
 |---|---|
-| Lens Height | Camera lens height above the floor |
-| Ball Radius | Radius of the tracked ball |
-| Downward Tilt | Camera angle relative to the horizontal |
-| Forward Offset | Camera position relative to robot center |
-| Right Offset | Lateral camera offset |
-| Camera Yaw | Camera rotation relative to robot forward |
-| Pipeline ID | Expected Limelight pipeline |
+| Lens height | Height of the camera lens above the floor |
+| Ball radius | Radius of the detected ball |
+| Downward tilt | Camera angle relative to the horizontal plane |
+| Forward offset | Camera position relative to robot centre |
+| Right offset | Camera lateral position relative to robot centre |
+| Camera yaw | Horizontal camera rotation relative to the robot |
 
-All geometry measurements are entered in centimeters, while angular measurements use degrees.
+The calculation assumes:
+- The floor is flat and level.
+- The camera has a known downward tilt.
+- The detected target point corresponds to the ball-centre height.
+- The camera has no roll.
+- The target is below the camera's horizon.
 
-The calculations assume a level floor, a stationary camera, and that the detected target point corresponds to the ball center.
+For better results, use accurate physical measurements and compare estimated distances with measured distances.
 
 ## Route Planning Configuration
 
-The route planner supports configurable robot and intake dimensions:
+The route planner can use the following robot measurements:
 
 - Intake opening width.
-- Robot center to intake front distance.
-- Ball edge clearance.
-- Additional drive-through distance.
-- Robot speed.
-- Pickup delay.
-- Optional return to starting position.
+- Robot centre to intake front distance.
+- Clearance at each intake edge.
+- Extra drive-through distance.
+- Ball radius.
 
-The planner uses a bounded candidate search to find short collection routes. It is an experimental route planner, not a guaranteed globally optimal pathfinding algorithm.
+Robot speed is estimated using a measured test distance and the time needed to travel it.
+
+The estimated route time includes:
+- Driving time.
+- Configurable pickup delay per ball.
+
+It does not include turning time, acceleration, obstacles, intake capacity, or robot-body collision checks.
+
+The planner does not control the robot or send driving commands.
+
+## CSV Export
+
+The dashboard can export the current detection frame to CSV.
+
+Exported data includes:
+- Ball IDs and detection measurements.
+- Forward and right coordinates.
+- Camera and robot-relative distances.
+- Selected route order and waypoints.
+- Estimated route distance and time.
+- Robot and camera geometry.
+- Optional measured distance and absolute error.
+
+This data can be used for calibration, testing, and comparing calculated distances against real measurements.
+
+## Troubleshooting
+
+**No connection to Limelight**
+- Check the camera IP address.
+- Make sure the computer and Limelight are connected to the same network.
+- Verify that the Limelight has finished booting.
+
+**No detected balls**
+- Verify the active pipeline ID.
+- Check whether the correct target source is selected.
+- Make sure the pipeline produces separate target detections.
+- Check the Detector class filter if using a neural detector.
+
+**Incorrect distance measurements**
+- Recheck camera height, ball radius, and downward tilt.
+- Verify camera offsets and yaw.
+- Check whether `ty` needs to be inverted.
+- Try `txnc` / `tync` if supported by your Limelight firmware.
+
+**Camera preview not loading**
+- Retry the preview.
+- Open the stream directly using port `5800`.
+- Check browser local-network access permissions.
+
+## Project Limitations
+
+- Maximum of four balls in route planning.
+- No robot odometry or field-position tracking.
+- No obstacle avoidance.
+- No autonomous driving or FTC robot control.
+- Camera video and detection polling are not frame-synchronized.
+- Ball IDs are based on detection matching, not physical object identification.
+- Route optimization uses a bounded search and is not guaranteed to find the global optimum.
 
 ## Demo Mode
 
-You can enable Demo Mode to test the dashboard without connecting a Limelight.
+You can enable Demo Mode to test the dashboard and route planner without connecting a Limelight.
 
-It generates four simulated ball detections, allowing you to experiment with:
-- Ball tracking.
-- Distance calculations.
-- Route generation.
-- Intake geometry.
-- Field visualization.
+It generates four simulated ball detections and allows you to experiment with tracking, route planning, and visualization.
 
-## Limitations
+## License
 
-- Distance accuracy depends on camera calibration and detection quality.
-- Ball tracking uses angle and area matching rather than odometry.
-- The route planner supports a maximum of four selected balls.
-- Route planning does not account for obstacles, robot body collisions, acceleration, or turning time.
-- Camera preview and detection data are not frame-synchronized.
-- No robot driving commands are sent; this is a PC-side testing and visualization tool.
-
-## Project Status
-
-**Version 1.0 – Initial Release**
-
-Developed as a personal FTC robotics project for testing Limelight-based multi-ball detection, distance estimation, and intake-aware route planning.
-
+Add your preferred open-source license here if you intend to distribute the project under one.
