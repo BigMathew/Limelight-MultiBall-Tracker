@@ -1,0 +1,425 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Ball tracker · Limelight</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script defer src="/tracking.js"></script>
+    <script defer src="/coordinates.js"></script>
+    <script defer src="/map.js"></script>
+    <script defer src="/app.js"></script>
+  </head>
+  <body>
+    <header>
+      <nav>
+        <strong
+          ><span class="logo"
+            ><svg aria-hidden="true" viewBox="0 0 24 24">
+              <path
+                d="M3 9V6Q3 3 6 3H9 M15 3H18Q21 3 21 6V9 M21 15V18Q21 21 18 21H15 M9 21H6Q3 21 3 18V15 M16 12A4 4 0 1 1 8 12A4 4 0 1 1 16 12"
+              /></svg></span
+          >Limelight</strong
+        >
+        <div class="actions">
+          <div class="mode">
+            <label><input type="radio" name="mode" id="live" />Live</label
+            ><label
+              ><input type="radio" name="mode" id="demo" checked />Demo</label
+            >
+          </div>
+          <button data-open="settings">
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <path
+                d="M3 7H7 M11 7H21 M3 17H13 M17 17H21 M11 7a2 2 0 1 1-4 0a2 2 0 1 1 4 0 M17 17a2 2 0 1 1-4 0a2 2 0 1 1 4 0"
+              /></svg
+            >Settings
+          </button>
+        </div>
+      </nav>
+    </header>
+    <main>
+      <div class="intro">
+        <div>
+          <h1>Ball tracker</h1>
+          <div id="status">Connecting…</div>
+        </div>
+        <div class="actions">
+          <button id="freeze">
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <path d="M8 5V19 M16 5V19" /></svg
+            ><span>Freeze</span>
+          </button>
+          <button class="primary" id="csv">
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <path
+                d="M12 3V15 M7 10L12 15L17 10 M4 15V19Q4 21 6 21H18Q20 21 20 19V15"
+              /></svg
+            >Export CSV
+          </button>
+        </div>
+      </div>
+      <section id="connection" hidden>
+        <label>Camera IP / hostname<input id="host" value="172.28.0.1" /></label
+        ><button id="connect" class="primary">Connect</button
+        ><button id="showPreview" aria-controls="video" aria-expanded="false">
+          Camera preview</button
+        ><a id="settingsLink" target="_blank" rel="noopener"
+          >Camera settings ↗</a
+        >
+      </section>
+      <div class="grid">
+        <section hidden id="video" aria-label="Camera preview">
+          <div class="bar">
+            <h2>Camera preview</h2>
+            <button class="plain" id="stopPreview">Close</button>
+          </div>
+          <img id="camera" alt="Limelight camera stream" />
+          <p id="cameraNote"></p>
+          <button id="preview">Start or retry preview</button>
+          <a id="streamLink" target="_blank" rel="noopener">Open stream ↗</a>
+        </section>
+        <section class="field">
+          <div class="bar">
+            <h2>BIOBUZZ <small>2026–27</small></h2>
+            <div class="mode" role="group" aria-label="Field coordinates">
+              <label
+                ><input type="radio" name="coords" id="pedro" checked />Pedro
+                Pathing</label
+              >
+              <label><input type="radio" name="coords" id="ftc" />FTC</label>
+            </div>
+          </div>
+          <canvas
+            id="map"
+            aria-label="BIOBUZZ field, 144 by 144 inches. Click to set the robot position or use the robot pose inputs."
+          ></canvas>
+          <div class="legend">
+            <span>Robot</span><span>Ball</span><span>Route</span
+            ><span>Intake</span><output id="cursor">144 × 144 in</output>
+          </div>
+        </section>
+        <section class="route">
+          <div class="bar">
+            <h2>Robot pose</h2>
+            <button class="plain" id="resetPose">Reset</button>
+          </div>
+          <div class="pose">
+            <label
+              >X (in)<input type="number" step="any" id="poseX" required
+            /></label>
+            <label
+              >Y (in)<input type="number" step="any" id="poseY" required
+            /></label>
+            <label
+              >Heading (°)<input type="number" step="any" id="heading" required
+            /></label>
+          </div>
+          <p id="poseHelp"></p>
+          <p id="outside" role="status"></p>
+          <div class="bar">
+            <h2>
+              <svg aria-hidden="true" viewBox="0 0 24 24">
+                <path
+                  d="M7 6H17A3 3 0 0 1 17 12H7A3 3 0 0 0 7 18H17 M7 6a2 2 0 1 1-4 0a2 2 0 1 1 4 0 M21 18a2 2 0 1 1-4 0a2 2 0 1 1 4 0"
+                /></svg
+              >Collection route
+            </h2>
+            <button class="plain" data-open="robot">Edit</button>
+          </div>
+          <div id="metrics"></div>
+          <h3>Pickup order and waypoints</h3>
+          <div id="route"></div>
+          <div class="bottom">
+            <label class="check"
+              ><input id="returnStart" type="checkbox" />Return to start</label
+            ><button class="plain" data-open="details">Route details ›</button>
+          </div>
+        </section>
+      </div>
+      <section class="table">
+        <div class="bar">
+          <h2>Detections <span id="count"></span></h2>
+          <button class="plain" data-open="accuracyPanel">
+            Check accuracy ›
+          </button>
+        </div>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Route</th>
+                <th>Ball ID</th>
+                <th id="fieldX"></th>
+                <th id="fieldY"></th>
+                <th>Class</th>
+                <th>tx (°)</th>
+                <th>ty (°)</th>
+                <th>Area (%)</th>
+                <th>Forward (cm)</th>
+                <th>Right (cm)</th>
+                <th>Camera (cm)</th>
+                <th>Robot (cm)</th>
+              </tr>
+            </thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+        <p id="hint"></p>
+      </section>
+      <details>
+        <summary>Setup and troubleshooting</summary>
+        <ol>
+          <li>
+            Connect the Limelight to your PC using a USB data cable. Allow it to
+            boot. Use its IP (usually 172.28.0.1), then Connect.
+          </li>
+          <li>
+            Open Camera settings, select your yellow-ball colour pipeline, and
+            match Expected pipeline here. Configure contours to output separate
+            targets. This app reads Retro or Detector arrays; it does not run an
+            additional object detector.
+          </li>
+          <li>
+            For a neural Detector pipeline, enter the exact ball class name to
+            exclude other objects. For colour pipelines, each accepted blob is
+            treated as a ball. Touching/overlapping balls merged into one
+            contour remain one detection.
+          </li>
+          <li>
+            Use centre targeting, zero camera roll, and a level floor. The
+            geometry assumes the reported point lies at ball-centre height.
+            Crosshair offsets bias tx/ty; use optical angles if provided by your
+            firmware.
+          </li>
+          <li>
+            The preview uses the camera MJPEG stream at port 5800. If blank,
+            retry or open the stream/camera settings in another tab. Allow
+            local-network access if your browser asks. Camera video and
+            detections are not frame-synchronised.
+          </li>
+          <li>
+            Keep the camera still when comparing a frozen route. Freeze holds
+            detection coordinates only, not the live video. IDs are matched by
+            angles and area, not odometry. Fast camera motion can break
+            matching. Missing tracks expire after 0.8 seconds; no field-position
+            memory, obstacle avoidance or driving commands are provided.
+          </li>
+          <li>
+            If frame index/timestamp stops changing for 2 seconds, live results
+            are cleared. A camera without either marker cannot be checked for
+            frozen frames.
+          </li>
+          <li>
+            CSV downloads contain the current frame, geometry, selected route
+            order, estimated time, and optional measured-distance error. Close
+            the terminal with Ctrl+C to stop the app.
+          </li>
+        </ol>
+      </details>
+    </main>
+    <dialog id="settings" aria-label="Tracker settings">
+      <div class="bar">
+        <h2>Tracker settings</h2>
+        <button class="plain" data-close>Close</button>
+      </div>
+      <h3>Camera geometry</h3>
+      <div class="fields">
+        <label
+          >Lens height (cm)<input
+            id="height"
+            type="number"
+            value="30"
+            step="0.01" /></label
+        ><label
+          >Ball radius (cm)<input
+            id="radius"
+            type="number"
+            value="6"
+            step="0.01" /></label
+        ><label
+          >Downward tilt (°)<input
+            id="tilt"
+            type="number"
+            value="25"
+            step="0.1" /></label
+        ><label
+          >Expected pipeline<input
+            id="pipeline"
+            type="number"
+            value="1"
+            step="1"
+            min="0" /></label
+        ><label
+          >Target source<select id="source">
+            <option>Auto</option>
+            <option>Retro</option>
+            <option>Detector</option>
+          </select></label
+        ><label
+          >Detector class (optional)<input
+            id="class_filter"
+            placeholder="Exact class name" /></label
+        ><label
+          >Camera forward offset (cm)<input
+            id="forward"
+            type="number"
+            value="0"
+            step="0.1" /></label
+        ><label
+          >Camera right offset (cm)<input
+            id="right"
+            type="number"
+            value="0"
+            step="0.1" /></label
+        ><label
+          >Camera yaw, right + (°)<input
+            id="yaw"
+            type="number"
+            value="0"
+            step="0.1" /></label
+        ><label class="check"
+          ><input id="optical" type="checkbox" />Use txnc / tync</label
+        ><label class="check"
+          ><input id="flip" type="checkbox" />Invert ty</label
+        >
+      </div>
+      <p>
+        Measure offsets from the robot centre to the lens. Applying camera
+        changes resets tracking and resumes detections.
+      </p>
+      <button id="apply" class="primary">Apply camera settings</button>
+      <h3>Ball matching</h3>
+      <div class="fields">
+        <label
+          >Match tx / ty tolerance (°)<input
+            id="matchAngle"
+            type="number"
+            min="0.01"
+            step="0.1"
+            value="2" /></label
+        ><label
+          >Match area change (%)<input
+            id="matchArea"
+            type="number"
+            min="0"
+            max="100"
+            step="5"
+            value="35" /></label
+        ><label
+          >Duplicate tx / ty tolerance (°)<input
+            id="duplicateAngle"
+            type="number"
+            min="0"
+            step="0.1"
+            value="0.5"
+        /></label>
+      </div>
+      <p>
+        Matching changes take effect immediately. Set duplicate tolerance to
+        zero to keep nearby detections separate.
+      </p>
+      <button id="resetTracking">Reset ball IDs</button>
+    </dialog>
+    <dialog id="robot" aria-label="Route settings">
+      <div class="bar">
+        <h2>Route settings</h2>
+        <button class="plain" data-close>Close</button>
+      </div>
+      <h3>Robot and intake</h3>
+      <div class="fields">
+        <label class="check"
+          ><input id="intakeEnabled" type="checkbox" checked />Plan using intake
+          width</label
+        ><label
+          >Intake opening width (cm)<input
+            id="intakeWidth"
+            type="number"
+            min="0.1"
+            step="1"
+            value="40" /></label
+        ><label
+          >Robot centre → intake front (cm)<input
+            id="intakeFront"
+            type="number"
+            min="0"
+            step="1"
+            value="20" /></label
+        ><label
+          >Clearance at each edge (cm)<input
+            id="intakeMargin"
+            type="number"
+            min="0"
+            step="0.5"
+            value="2" /></label
+        ><label
+          >Extra drive-through (cm)<input
+            id="intakeOverrun"
+            type="number"
+            min="0"
+            step="1"
+            value="5"
+        /></label>
+      </div>
+      <p>
+        Use your robot measurements. Ball radius comes from the camera settings.
+      </p>
+      <h3>Speed and timing</h3>
+      <div class="fields">
+        <label
+          >Test distance (m)<input
+            id="testDistance"
+            type="number"
+            value="1"
+            min="0.001"
+            step="0.1" /></label
+        ><label
+          >Time for that distance (s)<input
+            id="testTime"
+            type="number"
+            value="2"
+            min="0.001"
+            step="0.1" /></label
+        ><label
+          >Pickup delay per ball (s)<input
+            id="pickup"
+            type="number"
+            value="0"
+            min="0"
+            step="0.1"
+        /></label>
+      </div>
+      <p>Changes apply immediately.</p>
+    </dialog>
+    <dialog id="details" aria-label="Route details">
+      <div class="bar">
+        <h2>Route details</h2>
+        <button class="plain" data-close>Close</button>
+      </div>
+      <div id="legs"></div>
+      <p>
+        The planner estimates a short route for up to four balls. Time includes
+        driving and pickup delays. Turns, acceleration, obstacles and collisions
+        are excluded. Grey lines show repositioning and return travel.
+      </p>
+    </dialog>
+    <dialog id="accuracyPanel" aria-label="Check accuracy">
+      <div class="bar">
+        <h2>Check accuracy</h2>
+        <button class="plain" data-close>Close</button>
+      </div>
+      <div class="fields">
+        <label>Accuracy target<select id="accuracyBall"></select></label
+        ><label
+          >Measured camera-floor distance (cm)<input
+            id="measured"
+            type="number"
+            min="0"
+            step="0.1"
+            placeholder="Optional"
+        /></label>
+      </div>
+      <p id="error"></p>
+    </dialog>
+  </body>
+</html>

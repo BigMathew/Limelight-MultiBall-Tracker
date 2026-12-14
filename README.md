@@ -71,11 +71,34 @@ The route planner uses a bounded candidate search. It finds a short feasible rou
    python limelight_tracker.py
    ```
 
-   Replace `limelight_tracker.py` with the actual Python filename if it is different.
+   Keep the `web/` directory next to `limelight_tracker.py`. It contains the dashboard HTML, styles, tracking algorithms, map renderer, and browser controls.
 
-4. The application automatically opens the dashboard in your browser.
+4. The dashboard opens in **Demo** with four simulated balls. Select **Live** to use the default camera address, or enter another address and click **Connect**.
 
 5. Keep the terminal open while using the application. Press `Ctrl + C` to stop the server.
+
+## Dashboard controls
+
+- **Settings** opens camera geometry and ball matching. Select **Apply camera settings** after calibration.
+- **Camera preview** in Live mode shows the stream alongside the map. Closing the preview stops the stream.
+- **Edit** beside Collection route changes intake dimensions and robot speed.
+- **Freeze** holds the detections so you can select up to four balls in the table. **Resume** restores automatic selection.
+- **Check accuracy** compares a measured distance to the camera estimate. **Export CSV** saves the current frame.
+
+## BIOBUZZ field coordinates
+
+The map uses the nominal 144 × 144 inch field in the [2026–27 FIRST arena manual](https://ftc-resources.firstinspires.org/ftc/game/manual-09), with the red alliance on the left. The central hive is shown in one fixed configuration. The field elements are visual references. The route planner does not check for collisions.
+
+Click the field or enter the robot centre and heading in **Robot pose**. The initial pose is an example at Pedro (24, 18, 90°). Set the actual pose before interpreting live field coordinates. The camera reports robot-relative measurements and does not update the robot pose.
+
+| Frame | Origin | Positive X | Positive Y | Heading at 0° |
+| --- | --- | --- | --- | --- |
+| Pedro Pathing | Bottom left | Right | Up | Right |
+| FTC | Field centre | Down | Right | Down |
+
+Both headings increase counterclockwise. The [Pedro conversion](https://pedropathing.com/docs/pathing/reference/coordinates) gives FTC X = 72 − Pedro Y, FTC Y = Pedro X − 72, and FTC heading = Pedro heading + 90° modulo 360°. See also the [FIRST field frame definition](https://ftc-docs.firstinspires.org/en/latest/game_specific_resources/field_coordinate_system/field-coordinate-system.html).
+
+Switching frames changes axis labels, pose inputs, ball and waypoint coordinates, and CSV field columns. Robot-relative measurements stay in centimetres. Waypoints are robot-centre destinations, which can differ from ball centres when using the intake.
 
 ## Limelight Configuration
 
@@ -191,7 +214,7 @@ This data can be used for calibration, testing, and comparing calculated distanc
 
 ## Demo Mode
 
-You can enable Demo Mode to test the dashboard and route planner without connecting a Limelight.
+The dashboard starts in Demo Mode to test the dashboard and route planner without connecting a Limelight.
 
 It generates four simulated ball detections and allows you to experiment with tracking, route planning, and visualization.
 
